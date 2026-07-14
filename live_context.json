@@ -1,0 +1,135 @@
+{
+  "schema_version": "contest-source-context-v1",
+  "captured_at": "2026-07-14T10:30:00Z",
+  "machine": "AUT934129MAX",
+  "mode": "live_codehawks_source_contest",
+  "contest": {
+    "name": "BattleChain Confidence Pools",
+    "platform": "Cyfrin CodeHawks",
+    "url": "https://codehawks.cyfrin.io/c/2026-07-battlechain-confidence-pools",
+    "contest_id": "cmr3o8u700000ld04cczehk98",
+    "status_at_capture": "live",
+    "start_at": "2026-07-09T12:00:00Z",
+    "end_at": "2026-07-16T12:00:00Z",
+    "nsloc": 589,
+    "total_prize_eth": 7.25,
+    "high_medium_prize_eth": 6,
+    "low_prize_eth": 1.25,
+    "accepted_submission_severities": ["High", "Medium", "Low"],
+    "internal_priority_severities": ["Critical", "High", "Medium", "Low"],
+    "critical_submission_mapping": "Critical is an internal search label only; submit a proven Critical candidate as CodeHawks High."
+  },
+  "source": {
+    "protocol_repository": "incjanta/confidence-pool",
+    "protocol_repository_url": "https://github.com/incjanta/confidence-pool",
+    "contest_repository_url": "https://github.com/CodeHawks-Contests/2026-07-bc-confidence-pools",
+    "local_target_path": "../2026-07-bc-confidence-pools",
+    "commit": "58e8ba4ce3f3277866e4926f3140e597f9554a1e",
+    "compiler": "Solidity 0.8.26 via-IR optimizer 200",
+    "framework": "Foundry",
+    "chain": "BattleChain EVM-compatible L2",
+    "deployment_context": "Source contest; no deployed pool address is required for paid validity. Fork tests require BattleChain RPC endpoints."
+  },
+  "scope": {
+    "in_scope": [
+      "src/ConfidencePool.sol",
+      "src/ConfidencePoolFactory.sol"
+    ],
+    "context_only": [
+      "src/interfaces/IConfidencePool.sol",
+      "src/interfaces/IConfidencePoolFactory.sol",
+      "src/libraries/PoolStates.sol",
+      "lib/battlechain-safe-harbor-contracts/**",
+      "test/**",
+      "script/**",
+      "src/mocks/**"
+    ],
+    "unsupported_token_assumptions": [
+      "fee-on-transfer",
+      "fee-on-sender",
+      "rebasing",
+      "malicious or non-standard ERC20 callbacks"
+    ]
+  },
+  "architecture": {
+    "factory": "UUPS-upgradeable ConfidencePoolFactory with owner-controlled registry, implementation, moderator, token allowlist, pause, and upgrade authorization.",
+    "pools": "Non-upgradeable deterministic EIP-1167 ConfidencePool clones; one or many per Safe Harbor agreement.",
+    "custody": "Each clone holds all stake and optional bonus ERC20 funds.",
+    "scope_commitment": "Each pool stores a flat BattleChain account list that must be a subset of agreement scope and locks once registry state leaves NOT_DEPLOYED or NEW_DEPLOYMENT.",
+    "registry": "Pool reads IBattleChainSafeHarborRegistry.getAttackRegistry() live and does not cache the attack registry.",
+    "resolution": [
+      "SURVIVED: staker principal plus k=2 time-weighted bonus",
+      "EXPIRED: same staker payout through permissionless expiry backstop",
+      "CORRUPTED good-faith: named attacker bounty reserved for 180 days",
+      "CORRUPTED bad-faith: full pool to recoveryAddress",
+      "CORRUPTED moderator-unavailable backstop: permissionless after expiry plus 180 days when riskWindowStart was observed"
+    ]
+  },
+  "actors_and_trust": {
+    "trusted_roles": [
+      "ConfidencePoolFactory owner / UUPS upgrader",
+      "pool sponsor / pool owner within documented sponsor powers",
+      "outcome moderator / protocol DAO",
+      "SafeHarborRegistry and attack-registry owner/controller"
+    ],
+    "untrusted_roles": [
+      "staker",
+      "bonus contributor",
+      "arbitrary permissionless caller",
+      "claimant",
+      "named bounty attacker only for entitlement correctness",
+      "external receiver contract within the supported standard-token model"
+    ],
+    "hard_rejection": "Never generate, accept, validate, or promote a candidate whose exploit requires a trusted admin, sponsor, moderator, registry owner, or upgrader to be sneaky, malicious, compromised, colluding, or to intentionally misuse documented powers.",
+    "important_exception": "A real unprivileged authorization bypass, privilege escalation, missing role check, or bug triggered by an ordinary honest admin action remains in scope."
+  },
+  "registry_states": {
+    "pre_attack_withdraw_allowed": ["NOT_DEPLOYED", "NEW_DEPLOYMENT", "ATTACK_REQUESTED"],
+    "active_risk": ["UNDER_ATTACK", "PROMOTION_REQUESTED"],
+    "terminal": ["PRODUCTION", "CORRUPTED"],
+    "semantic_warning": "UNDER_ATTACK and PROMOTION_REQUESTED mean legally attackable by whitehats, not evidence of a breach. Only CORRUPTED proves a breach."
+  },
+  "key_parameters": {
+    "minimum_expiry_lead": "30 days",
+    "corrupted_claim_window": "180 days",
+    "moderator_corrupted_grace": "180 days",
+    "bonus_weight_exponent": 2,
+    "expiry_storage": "uint32, bounded by setters",
+    "pause_scope": "stake and contributeBonus only; withdrawal and all settlement paths remain live"
+  },
+  "high_value_entrypoints": {
+    "pool_inflows_and_exit": ["stake", "contributeBonus", "withdraw"],
+    "resolution_and_claims": ["flagOutcome", "claimSurvived", "claimExpired", "claimCorrupted", "claimAttackerBounty", "sweepUnclaimedCorrupted", "sweepUnclaimedBonus"],
+    "configuration": ["setRecoveryAddress", "setExpiry", "setPoolScope", "pause", "unpause"],
+    "permissionless_observation": ["pokeRiskWindow"],
+    "factory": ["initialize", "createPool", "setSafeHarborRegistry", "setPoolImplementation", "setDefaultOutcomeModerator", "setStakeTokenAllowed", "pause", "unpause", "upgradeToAndCall"]
+  },
+  "paid_scope": {
+    "critical_internal": "Catastrophic readily exploitable drain, insolvency, or complete irreversible failure of settlement; maps to CodeHawks High.",
+    "high": "Direct or nearly direct funds risk or severe core-function failure, weighted by likelihood.",
+    "medium": "Indirect or conditional funds risk or material protocol functionality/availability disruption.",
+    "low": "Concrete incorrect function or state behavior with minimal impact and no direct funds risk.",
+    "not_paid": ["Gas", "QA", "Informational", "style", "best practice without impact", "vague or unproved claims"]
+  },
+  "known_intentional_behavior": [
+    "EXPIRED resolution while an agreement remains in an active-risk state is correct.",
+    "Deposits during UNDER_ATTACK are deliberately allowed and receive near-zero late-entry bonus weight.",
+    "Moderator re-flag correction closes on first value-moving claim or sweep.",
+    "CORRUPTED moderator judgement is decoupled from local risk-window observation.",
+    "The no-risk-window post-expiry CORRUPTED race is accepted; moderator must flag promptly.",
+    "The 180-day automatic CORRUPTED backstop is deliberately scope-blind and staker-pessimistic.",
+    "First-observed terminal timing and the globalScore-zero fallback are accepted residual behavior.",
+    "Pool scope is a public commitment but moderator off-chain judgement decides whether corruption was in that pool scope.",
+    "SafeHarborRegistry is a trusted singleton and malicious repointing is outside the adversarial model.",
+    "CORRUPTED bounty/sweep functions are repeat-callable to recover later donations."
+  ],
+  "proof_requirements": [
+    "Pin the exact scoped file, function, and commit.",
+    "Use an unprivileged attacker unless proving a genuine role bypass.",
+    "Provide a reachable transaction and registry-state sequence.",
+    "Identify the violated accounting, lifecycle, scope, finality, or availability invariant.",
+    "Classify impact and likelihood under CodeHawks High/Medium/Low rules.",
+    "Check docs/DESIGN.md and reject documented accepted behavior before promotion.",
+    "Prefer a coded Foundry PoC; do not treat DeepWiki output as proof."
+  ]
+}
